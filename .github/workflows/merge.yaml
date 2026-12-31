@@ -40,7 +40,7 @@ jobs:
       contents: read
       id-token: write
       packages: write
-    uses: jtyr/shared-workflows/.github/workflows/docker-build-publish.yaml@a06e0e5e6d4e058f2c2b9656e5f1b9121f5ef517 # unreleased
+    uses: jtyr/shared-workflows/.github/workflows/docker-build-publish.yaml@2cab31ce83863c4ee882d4a540ae120b45029086 # 0.6.0
     with:
       path: .
       version: ${{ needs.tag.outputs.tag }}

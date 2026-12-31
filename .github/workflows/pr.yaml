@@ -18,7 +18,7 @@ permissions:
 jobs:
   preCommit:
     name: Pre-commit
-    uses: jtyr/shared-workflows/.github/workflows/pre-commit.yaml@a06e0e5e6d4e058f2c2b9656e5f1b9121f5ef517 # unreleased
+    uses: jtyr/shared-workflows/.github/workflows/pre-commit.yaml@2cab31ce83863c4ee882d4a540ae120b45029086 # 0.6.0
     with:
       installBats: true
       installShellcheck: true
@@ -36,7 +36,7 @@ jobs:
 
   dockerBuild:
     name: Docker build
-    uses: jtyr/shared-workflows/.github/workflows/docker-build.yaml@a06e0e5e6d4e058f2c2b9656e5f1b9121f5ef517 # unreleased
+    uses: jtyr/shared-workflows/.github/workflows/docker-build.yaml@2cab31ce83863c4ee882d4a540ae120b45029086 # 0.6.0
     with:
       path: .
       # The real version is calculated by the release
@@ -60,7 +60,7 @@ jobs:
         run: skopeo copy "oci-archive:$RUNNER_TEMP/image/image.tar" docker-daemon:helm-functest:test
 
       - name: Setup tools
-        uses: jtyr/shared-workflows/.github/actions/setup-tools@a06e0e5e6d4e058f2c2b9656e5f1b9121f5ef517 # unreleased
+        uses: jtyr/shared-workflows/.github/actions/setup-tools@2cab31ce83863c4ee882d4a540ae120b45029086 # 0.6.0
         with:
           installBats: true
 
