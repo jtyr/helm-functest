@@ -5,7 +5,8 @@ function setup() {
 }
 
 @test 'returns the message' {
-    run service_get hello:http
+    # The endpoints can be created a moment after the Pod is ready
+    run retry 30 service_get hello:http
 
     assert_success
     assert_output 'Hello World!'
