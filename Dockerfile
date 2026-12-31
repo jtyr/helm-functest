@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM alpine:3.23 AS download
+FROM alpine:3.25 AS download
 
 ARG TARGETARCH
 
@@ -58,7 +58,7 @@ RUN git clone --quiet --depth 1 --branch "$BATS_VERSION" https://github.com/bats
     git clone --quiet --depth 1 --branch "$BATS_DETIK_VERSION" https://github.com/bats-core/bats-detik.git /out/lib/bats-detik; \
     rm -r /out/lib/*/.git
 
-FROM alpine:3.23
+FROM alpine:3.25
 
 LABEL org.opencontainers.image.description="Functional tests of Helm charts in temporary K3d clusters" \
       org.opencontainers.image.licenses="MIT"
