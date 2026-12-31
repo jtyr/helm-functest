@@ -1,0 +1,30 @@
+version: "3"
+
+vars:
+  IMAGE: '{{ .IMAGE | default "helm-functest:dev" }}'
+
+tasks:
+  default:
+    desc: List the tasks
+    silent: true
+    cmds:
+      - task --list
+
+  build:
+    desc: Build the Docker image
+    cmds:
+      - docker build --tag {{ .IMAGE }} .
+
+  test:
+    desc: Run the unit tests
+    cmds:
+      - bats tests
+
+  test:e2e:
+    desc: Run the image against the test charts (e.g. `task test:e2e -- --filter single`)
+    deps:
+      - build
+    env:
+      IMAGE: "{{ .IMAGE }}"
+    cmds:
+      - bats --print-output-on-failure --timing {{ .CLI_ARGS }} tests/e2e

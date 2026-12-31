@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    name: Tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.new_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Calculate version and push tag
+        id: tag
+        uses: mathieudutour/github-tag-action@af99e60ce8132224b8e6ebab5023449fe256ed46 # v7
+        with:
+          github_token: ${{ github.token }}
+          default_bump: false
+          tag_prefix: ""
+
+  publish:
+    name: Publish
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+      packages: write
+    uses: jtyr/shared-workflows/.github/workflows/docker-build-publish.yaml@300aeb1d840f7e46f8b3aa003c37574c965b2019 # 0.4.0
+    with:
+      path: .
+      version: ${{ needs.tag.outputs.tag }}
+      floatingTags: true
+
+  release:
+    name: Release
+    needs:
+      - tag
+      - publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          IMAGE: ${{ needs.publish.outputs.name }}
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: >
+          gh release create "$TAG" --title "$TAG" --generate-notes
+          --notes "Docker image: \`$IMAGE:$TAG\`"

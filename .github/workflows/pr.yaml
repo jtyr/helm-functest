@@ -1,0 +1,70 @@
+name: PR
+
+on:
+  pull_request:
+    types:
+      - opened
+      - edited
+      - synchronize
+      - reopened
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  preCommit:
+    name: Pre-commit
+    uses: jtyr/shared-workflows/.github/workflows/pre-commit.yaml@300aeb1d840f7e46f8b3aa003c37574c965b2019 # 0.4.0
+    with:
+      installBats: true
+      installShellcheck: true
+
+  prTitle:
+    name: PR title
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Check PR title
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  dockerBuild:
+    name: Docker build
+    uses: jtyr/shared-workflows/.github/workflows/docker-build.yaml@300aeb1d840f7e46f8b3aa003c37574c965b2019 # 0.4.0
+    with:
+      path: .
+      # The real version is calculated by the release
+      version: 0.0.0-pr
+
+  functest:
+    name: Functional tests
+    needs: dockerBuild
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.dockerBuild.outputs.artifactName }}
+          path: ${{ runner.temp }}/image
+
+      - name: Load image
+        run: skopeo copy "oci-archive:$RUNNER_TEMP/image/image.tar" docker-daemon:helm-functest:test
+
+      - name: Setup tools
+        uses: jtyr/shared-workflows/.github/actions/setup-tools@300aeb1d840f7e46f8b3aa003c37574c965b2019 # 0.4.0
+        with:
+          installBats: true
+
+      - name: Test charts
+        run: bats --print-output-on-failure --timing tests/e2e
+        env:
+          IMAGE: helm-functest:test

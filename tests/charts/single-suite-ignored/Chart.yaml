@@ -1,0 +1,4 @@
+apiVersion: v2
+name: single-suite-ignored
+description: Chart with a single test suite which is ignored.
+version: 0.1.0

@@ -1,0 +1,5 @@
+# -- Number of the replicas.
+replicaCount: 1
+
+# -- Text returned by the web server.
+message: Hello World!

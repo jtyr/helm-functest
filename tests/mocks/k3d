@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+
+# Mocked K3d:
+#   CALLS      file to which all calls are logged
+#   K3D_ERROR  makes the creation of the cluster fail
+
+echo "k3d $*" >> "$CALLS"
+
+if [[ $2 == 'create' && -n ${K3D_ERROR:-} ]]; then
+    exit 1
+elif [[ $1 == 'kubeconfig' ]]; then
+    echo 'kubeconfig'
+fi

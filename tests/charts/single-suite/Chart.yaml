@@ -1,0 +1,4 @@
+apiVersion: v2
+name: single-suite
+description: Chart with a single test suite.
+version: 0.1.0

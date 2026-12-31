@@ -1,0 +1,4 @@
+apiVersion: v2
+name: multiple-suites
+description: Chart with multiple test suites.
+version: 0.1.0

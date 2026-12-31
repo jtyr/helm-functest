@@ -1,0 +1,4 @@
+apiVersion: v2
+name: failing-suite
+description: Chart with a failing test suite.
+version: 0.1.0

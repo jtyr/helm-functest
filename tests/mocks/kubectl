@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+
+# Mocked kubectl:
+#   KUBECTL_ERROR  makes all calls fail
+
+if [[ -n ${KUBECTL_ERROR:-} ]]; then
+    exit 1
+elif [[ $* == *'--output json'* ]]; then
+    echo '{"items": []}'
+fi
