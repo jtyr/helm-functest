@@ -44,13 +44,17 @@ charts/mychart/tests/functest
     ├── .functestignore
     ├── helmfile.yaml
     ├── k3d.yaml
-    └── mychart.bats
+    ├── mychart.bats
+    └── values
+        └── mychart.yaml
 ```
 
 - `k3d.yaml` is the [configuration of the
   cluster](https://k3d.io/stable/usage/configfile/). It must contain the name.
 - `helmfile.yaml` or `helmfile.yaml.gotmpl` defines the releases to install. It's
   optional.
+- `values/<release>.yaml` contains the values of the release. It's optional and
+  must be listed in the `helmfile.yaml` file.
 - `*.bats` are the tests. The `CHART_DIR` variable contains the path to the
   chart.
 - `.functestignore` skips the suite unless it's requested by `--suite`. It can
