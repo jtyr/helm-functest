@@ -1,0 +1,30 @@
+version: "3"
+
+vars:
+  IMAGE: '{{ .IMAGE | default "helm-functest:dev" }}'
+
+tasks:
+  default:
+    desc: List the tasks
+    silent: true
+    cmds:
+      - task --list
+
+  build:
+    desc: Build the Docker image
+    cmds:
+      - docker build --tag {{ .IMAGE }} .
+
+  test:
+    desc: Run the unit tests
+    cmds:
+      - bats tests
+
+  functest:
+    desc: Run the functional tests of the example chart (e.g. `task functest -- --suite default`)
+    deps:
+      - build
+    env:
+      IMAGE: "{{ .IMAGE }}"
+    cmds:
+      - ./scripts/tasks.sh functest {{ .CLI_ARGS }} examples/charts/hello

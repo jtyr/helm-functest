@@ -1,0 +1,5 @@
+releases:
+  - name: hello
+    chart: ../../..
+    values:
+      - replicaCount: 2

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+
+# Mocked Helmfile:
+#   CALLS           file to which all calls are logged
+#   HELMFILE_ERROR  makes the installation fail
+
+echo "helmfile $*" >> "$CALLS"
+[[ -z ${HELMFILE_ERROR:-} ]]
