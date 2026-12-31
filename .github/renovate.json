@@ -31,6 +31,13 @@
         "jtyr/**"
       ],
       "minimumReleaseAge": null
+    },
+    {
+      "description": "Release updates of the image",
+      "matchFileNames": [
+        "Dockerfile"
+      ],
+      "semanticCommitType": "fix"
     }
   ]
 }
