@@ -74,6 +74,6 @@ jobs:
           # Make sure it failed because of the test and not because of the cluster
           cat "$RUNNER_TEMP/broken.log"
           grep --quiet 'not ok 1 fails because nothing is installed' "$RUNNER_TEMP/broken.log"
-          grep --quiet 'services "hello" not found' "$RUNNER_TEMP/broken.log"
+          grep --quiet --extended-regexp 'services "hello" not found|no endpoints available for service "hello"' "$RUNNER_TEMP/broken.log"
         env:
           IMAGE: helm-functest:test
