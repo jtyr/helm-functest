@@ -7,6 +7,16 @@
 bats_load_library bats-support
 bats_load_library bats-assert
 
+# The released bats-detik can't be loaded by bats_load_library yet
+detik_path="$(dirname "${BASH_SOURCE[0]}")/../bats-detik/lib"
+# shellcheck source=/dev/null
+source "$detik_path/utils.bash"
+# shellcheck source=/dev/null
+source "$detik_path/detik.bash"
+
+# Client used by bats-detik
+export DETIK_CLIENT_NAME='kubectl'
+
 # Repeat a command until it succeeds:
 #
 #   retry <seconds> <command> [<argument>...]
@@ -28,13 +38,6 @@ function retry() {
     done
 
     echo "$output"
-}
-
-# Wait until a workload is completely rolled out:
-#
-#   wait_rollout <kind>/<name> [<namespace>] [<seconds>]
-function wait_rollout() {
-    kubectl rollout status "$1" --namespace "${2:-default}" --timeout "${3:-120}s"
 }
 
 # Send a GET request to a Service through the Kubernetes API and print the

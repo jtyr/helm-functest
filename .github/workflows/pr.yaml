@@ -59,21 +59,12 @@ jobs:
       - name: Load image
         run: skopeo copy "oci-archive:$RUNNER_TEMP/image/image.tar" docker-daemon:helm-functest:test
 
-      - name: Test example chart
-        run: ./scripts/tasks.sh functest --auto examples/charts/hello
-        env:
-          IMAGE: helm-functest:test
+      - name: Setup tools
+        uses: jtyr/shared-workflows/.github/actions/setup-tools@300aeb1d840f7e46f8b3aa003c37574c965b2019 # 0.4.0
+        with:
+          installBats: true
 
-      - name: Test that a failing suite is reported
-        run: |
-          if ./scripts/tasks.sh functest --suite broken examples/charts/hello > "$RUNNER_TEMP/broken.log" 2>&1; then
-              echo '::error::The failing suite was not reported.'
-              exit 1
-          fi
-
-          # Make sure it failed because of the test and not because of the cluster
-          cat "$RUNNER_TEMP/broken.log"
-          grep --quiet 'not ok 1 fails because nothing is installed' "$RUNNER_TEMP/broken.log"
-          grep --quiet --extended-regexp 'services "hello" not found|no endpoints available for service "hello"' "$RUNNER_TEMP/broken.log"
+      - name: Test charts
+        run: bats --print-output-on-failure --timing tests/e2e
         env:
           IMAGE: helm-functest:test

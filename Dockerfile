@@ -10,6 +10,8 @@ ARG BATS_VERSION=v1.14.0
 ARG BATS_SUPPORT_VERSION=v0.3.0
 # renovate: datasource=github-releases depName=bats-core/bats-assert
 ARG BATS_ASSERT_VERSION=v2.2.4
+# renovate: datasource=github-releases depName=bats-core/bats-detik
+ARG BATS_DETIK_VERSION=v1.4.0
 # renovate: datasource=github-releases depName=helm/helm
 ARG HELM_VERSION=v4.3.3
 # renovate: datasource=github-releases depName=helmfile/helmfile
@@ -53,7 +55,8 @@ RUN git clone --quiet --depth 1 --branch "$BATS_VERSION" https://github.com/bats
     bats-core/install.sh /out/bats; \
     git clone --quiet --depth 1 --branch "$BATS_SUPPORT_VERSION" https://github.com/bats-core/bats-support.git /out/lib/bats-support; \
     git clone --quiet --depth 1 --branch "$BATS_ASSERT_VERSION" https://github.com/bats-core/bats-assert.git /out/lib/bats-assert; \
-    rm -r /out/lib/bats-support/.git /out/lib/bats-assert/.git
+    git clone --quiet --depth 1 --branch "$BATS_DETIK_VERSION" https://github.com/bats-core/bats-detik.git /out/lib/bats-detik; \
+    rm -r /out/lib/*/.git
 
 FROM alpine:3.23
 

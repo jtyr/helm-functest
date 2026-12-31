@@ -5,6 +5,10 @@ set -euo pipefail
 # Location of the functional tests in the chart
 TESTS_DIR='tests/functest'
 
+# Names of the clusters
+NAME_PREFIX='functest-'
+NAME_LIMIT=32
+
 function usage() {
     cat << 'END'
 Run functional tests of a Helm chart in a temporary K3d cluster.
@@ -102,14 +106,48 @@ function select_suites() {
     done <<< "$suites"
 }
 
-# Print a unique name of the cluster. K3d allows only 32 characters.
-function cluster_name() {
-    local hash name
+# Print a name which fits into the limit of K3d. The suite and, if it's not
+# enough, the description is replaced by its hash.
+function suggest_name() {
+    local description=$1
+    local suite=${2#.}
+    local suffix=${suite:+-$suite}
+    local name
 
-    hash=$(sha256sum <<< "$chart_path $1" | cut --characters 1-6)
-    name=$(tr --complement --squeeze-repeats '[:alnum:]\n' '-' <<< "$chart-${1#.}")
-    name=${name:0:21}
-    echo "ft-${name%-}-$hash"
+    for name in \
+        "$description$suffix" \
+        "$description${suite:+-$(short_hash "$suite")}" \
+        "$(short_hash "$description")$suffix" \
+        "$(short_hash "$description")${suite:+-$(short_hash "$suite")}"; do
+        if [[ $((${#NAME_PREFIX} + ${#name})) -le $NAME_LIMIT ]]; then
+            break
+        fi
+    done
+
+    echo "$NAME_PREFIX$name"
+}
+
+function short_hash() {
+    sha256sum <<< "$1" | cut --characters 1-6
+}
+
+# Print the name of the cluster from the K3d configuration.
+function read_name() {
+    local config=$1
+    local suite=$2
+    local name
+
+    name=$(yq '.metadata.name // ""' "$config") || return 1
+
+    if [[ ${#name} -gt $NAME_LIMIT || ! $name =~ ^${NAME_PREFIX}[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; then
+        msg error "The metadata.name in $config must start with $NAME_PREFIX and have max. $NAME_LIMIT characters. Suggested name: $(suggest_name "$chart" "$suite")"
+        return 1
+    elif grep --quiet --line-regexp --fixed-strings "$name" "$tmp_dir/names"; then
+        msg error "The metadata.name in $config is already used by another suite: $name"
+        return 1
+    fi
+
+    echo "$name" | tee --append "$tmp_dir/names"
 }
 
 # K3d doesn't wait until the cluster is really usable.
@@ -135,17 +173,13 @@ function create_cluster() {
     # Don't evict Pods if the disk of the host is almost full
     local eviction='--kubelet-arg=eviction-hard=imagefs.available<1%,nodefs.available<1%'
     local args=(
+        --config "$config"
         --wait
         --timeout "${CLUSTER_TIMEOUT:-180s}"
         --kubeconfig-update-default=false
         --kubeconfig-switch-context=false
         --k3s-arg "$eviction@server:*"
     )
-
-    # The file can be empty or contain only comments
-    if [[ $(yq 'type' "$config") == '!!map' ]]; then
-        args+=(--config "$config")
-    fi
 
     if [[ $(yq '.agents // 0' "$config") -gt 0 ]]; then
         args+=(--k3s-arg "$eviction@agent:*")
@@ -166,7 +200,9 @@ function delete_cluster() {
     if [[ -z ${cluster:-} ]]; then
         return
     elif [[ $keep == 'true' ]]; then
-        msg info "Keeping the cluster $cluster. Delete it by: k3d cluster delete $cluster"
+        msg info "Keeping the cluster $cluster:"
+        msg info "- Use it by: export KUBECONFIG=\$(k3d kubeconfig write $cluster)"
+        msg info "- Delete it by: k3d cluster delete $cluster"
     else
         k3d cluster delete "$cluster"
     fi
@@ -174,22 +210,48 @@ function delete_cluster() {
     cluster=''
 }
 
-# Print the state of the cluster to help to find out why the tests failed.
-function print_diagnostics() {
-    local namespace pod
+# Print the output of a command as a collapsed group when running in GitHub.
+function print_group() {
+    local title=$1
 
-    echo '--- Pods'
-    kubectl get pods --all-namespaces --output wide || true
-    echo '--- Events'
-    kubectl get events --all-namespaces --sort-by .lastTimestamp | tail --lines 30 || true
+    shift
+    echo "${GITHUB_ACTIONS:+::group::}$title"
+    # Never read the input of the caller
+    "$@" < /dev/null 2>&1 || true
+    [[ -z ${GITHUB_ACTIONS:-} ]] || echo '::endgroup::'
+}
 
+# Print the state of the cluster to help to find out why the suite failed. The
+# cluster can't be investigated later when running in the CI.
+function print_debug() {
+    local namespace pod ready
+
+    if [[ -z ${CI:-} ]]; then
+        msg info 'Use the --keep option to investigate the cluster.'
+        return
+    fi
+
+    print_group 'Nodes' kubectl get nodes --output wide
+    print_group 'Helm releases' helm list --all-namespaces
+    print_group 'Workloads' kubectl get all --all-namespaces --output wide
+    print_group 'Events' kubectl get events --all-namespaces --sort-by .metadata.creationTimestamp \
+        --field-selector metadata.namespace!=kube-system
+    print_group 'Warnings of the system' kubectl get events --namespace kube-system --sort-by .metadata.creationTimestamp \
+        --field-selector type=Warning
+
+    # Pods of the tested releases and all Pods which are not ready
     kubectl get pods --all-namespaces --output json |
         jq --raw-output '.items[] |
-            select(.status.phase != "Succeeded" and ([.status.containerStatuses[]?.ready] | all | not)) |
-            "\(.metadata.namespace) \(.metadata.name)"' |
-        while read -r namespace pod; do
-            echo "--- Logs of $namespace/$pod"
-            kubectl logs --namespace "$namespace" "$pod" --all-containers --tail 30 < /dev/null || true
+            any(.status.conditions[]?; .type == "Ready" and .status == "True") as $ready |
+            select(.metadata.namespace != "kube-system" or ($ready or .status.phase == "Succeeded" | not)) |
+            "\(.metadata.namespace) \(.metadata.name) \($ready)"' |
+        while read -r namespace pod ready; do
+            if [[ $ready != 'true' ]]; then
+                print_group "Pod $namespace/$pod" kubectl describe pod --namespace "$namespace" "$pod"
+                print_group "Previous logs of $namespace/$pod" kubectl logs --namespace "$namespace" "$pod" --all-containers --prefix --previous --tail 100
+            fi
+
+            print_group "Logs of $namespace/$pod" kubectl logs --namespace "$namespace" "$pod" --all-containers --prefix --tail 100
         done || true
 }
 
@@ -230,7 +292,7 @@ function run_suite() {
     fi
 
     if [[ $status -ne 0 ]]; then
-        print_diagnostics
+        print_debug
     fi
 
     return "$status"
@@ -288,6 +350,7 @@ function main() {
 
     tmp_dir=$(mktemp --directory)
     cluster=''
+    touch "$tmp_dir/names"
     trap 'delete_cluster; rm --recursive --force "$tmp_dir"' EXIT
 
     export CHART_DIR=$chart_path
@@ -299,10 +362,10 @@ function main() {
 
         msg info "Testing $name"
         start=$SECONDS
-        cluster=$(cluster_name "$suite")
         status='passed'
 
-        if ! (run_suite "$(realpath "$tests_path/$suite")"); then
+        # A failure of one suite must not prevent the others from running
+        if ! cluster=$(read_name "$tests_path/$suite/k3d.yaml" "$suite") || ! (run_suite "$(realpath "$tests_path/$suite")"); then
             status='failed'
             failed=$((failed + 1))
         fi

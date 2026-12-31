@@ -9,17 +9,22 @@ function setup() {
     export CALLS="$BATS_TEST_TMPDIR/calls"
     export CHART="$BATS_TEST_TMPDIR/foo"
     export TESTS="$CHART/tests/functest"
-    unset GITHUB_ACTIONS K3S_IMAGE K3D_ERROR HELMFILE_ERROR KUBECTL_ERROR
+    unset CI GITHUB_ACTIONS K3S_IMAGE K3D_ERROR HELMFILE_ERROR KUBECTL_ERROR
 
     mkdir --parents "$TESTS"
     touch "$CALLS"
     echo 'name: foo' > "$CHART/Chart.yaml"
 }
 
+# Create the K3d configuration of a suite with the given name of the cluster.
+function create_config() {
+    printf 'metadata:\n  name: %s\n' "$2" > "$TESTS/$1/k3d.yaml"
+}
+
 # Create a suite with a passing test. The `.` creates the only suite.
 function create_suite() {
     mkdir --parents "$TESTS/$1"
-    touch "$TESTS/$1/k3d.yaml"
+    create_config "$1" "functest-foo${1:+-${1//./only}}"
     printf '#!/usr/bin/env bats\n\n@test "passes" {\n    true\n}\n' > "$TESTS/$1/foo.bats"
 }
 
@@ -83,6 +88,20 @@ function create_suite() {
     [[ $output == 'one' ]]
 }
 
+@test 'skips the only suite if it is ignored only in the automatic mode' {
+    create_suite .
+    echo 'Takes too long.' > "$TESTS/.functestignore"
+
+    run --separate-stderr "$SCRIPT" --auto --list "$CHART"
+    [[ $status -eq 0 ]]
+    [[ -z $output ]]
+    [[ $stderr == *'Skipping foo: Takes too long.'* ]]
+
+    run --separate-stderr "$SCRIPT" --list "$CHART"
+    [[ $status -eq 0 ]]
+    [[ $output == '.' ]]
+}
+
 @test 'accepts a chart without tests only in the automatic mode' {
     run "$SCRIPT" "$CHART"
     [[ $status -eq 1 ]]
@@ -115,31 +134,70 @@ function create_suite() {
     [[ $(grep --count 'k3d cluster delete' "$CALLS") -eq 4 ]]
 }
 
-@test 'uses names of clusters accepted by K3d' {
-    create_suite a-very-long-name-of-the-suite
+@test 'uses the name of the cluster from the K3d configuration' {
+    create_suite one
 
     run "$SCRIPT" "$CHART"
 
     [[ $status -eq 0 ]]
-    name=$(grep 'k3d cluster create' "$CALLS" | cut --delimiter ' ' --fields 4)
-    [[ ${#name} -le 32 && $name =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]
+    grep --quiet "^k3d cluster create functest-foo-one --config $TESTS/one/k3d.yaml" "$CALLS"
 }
 
-@test 'uses the K3d configuration only if it is not empty' {
+@test 'refuses a wrong name of the cluster and continues' {
+    create_suite one
+    create_suite two
+
+    for name in '' foo-one functest- functest-Foo functest-foo- functest-too-long-name-of-the-cluster; do
+        create_config one "$name"
+        : > "$CALLS"
+
+        run "$SCRIPT" "$CHART"
+
+        [[ $status -eq 1 ]]
+        [[ $output == *'Suggested name: functest-foo-one'* ]]
+        [[ $output == *'foo/one failed'*'foo/two passed'* ]]
+        [[ $(grep --count 'k3d cluster create' "$CALLS") -eq 1 ]]
+    done
+}
+
+@test 'refuses a name of the cluster used by another suite' {
+    create_suite one
+    create_suite two
+    create_config two functest-foo-one
+
+    run "$SCRIPT" "$CHART"
+
+    [[ $status -eq 1 ]]
+    [[ $output == *'already used by another suite'* ]]
+    [[ $output == *'foo/one passed'*'foo/two failed'* ]]
+}
+
+@test 'suggests names which fit into the limit' {
+    # shellcheck source=scripts/helm-functest.sh
+    source "$SCRIPT"
+    long='a-very-long-name-of-something'
+
+    [[ $(suggest_name foo .) == 'functest-foo' ]]
+    [[ $(suggest_name foo one) == 'functest-foo-one' ]]
+    [[ $(suggest_name foo "$long") =~ ^functest-foo-[0-9a-f]{6}$ ]]
+    [[ $(suggest_name "$long" .) =~ ^functest-[0-9a-f]{6}$ ]]
+    [[ $(suggest_name "$long" one) =~ ^functest-[0-9a-f]{6}-one$ ]]
+    [[ $(suggest_name "$long" "$long") =~ ^functest-[0-9a-f]{6}-[0-9a-f]{6}$ ]]
+}
+
+@test 'uses the default K3s image only if there is no other' {
     create_suite one
     export K3S_IMAGE='rancher/k3s:default'
 
     run "$SCRIPT" "$CHART"
     [[ $status -eq 0 ]]
     grep --quiet -e '--image rancher/k3s:default' "$CALLS"
-    run ! grep --quiet -e '--config' "$CALLS"
 
-    echo 'image: rancher/k3s:custom' > "$TESTS/one/k3d.yaml"
+    echo 'image: rancher/k3s:custom' >> "$TESTS/one/k3d.yaml"
     : > "$CALLS"
 
     run "$SCRIPT" "$CHART"
     [[ $status -eq 0 ]]
-    grep --quiet -e "--config $TESTS/one/k3d.yaml" "$CALLS"
     run ! grep --quiet -e '--image' "$CALLS"
 }
 
@@ -197,6 +255,24 @@ function create_suite() {
 
     [[ $status -eq 1 ]]
     [[ $output != *'ok 1'* ]]
+}
+
+@test 'prints debug only in the CI' {
+    create_suite one
+    printf '@test "fails" {\n    false\n}\n' > "$TESTS/one/foo.bats"
+
+    run "$SCRIPT" "$CHART"
+    [[ $status -eq 1 ]]
+    [[ $output != *'Events'* ]]
+
+    CI='true' run "$SCRIPT" "$CHART"
+    [[ $status -eq 1 ]]
+    [[ $output == *'Events'* ]]
+    [[ $output != *'::group::'* ]]
+
+    CI='true' GITHUB_ACTIONS='true' run "$SCRIPT" "$CHART"
+    [[ $status -eq 1 ]]
+    [[ $output == *'::group::Events'*'::endgroup::'* ]]
 }
 
 @test 'fails without any Bats file' {

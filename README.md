@@ -47,7 +47,8 @@ charts/mychart/tests/functest
     └── mychart.bats
 ```
 
-- `k3d.yaml` is the configuration of the cluster. It can be empty.
+- `k3d.yaml` is the [configuration of the
+  cluster](https://k3d.io/stable/usage/configfile/). It must contain the name.
 - `helmfile.yaml` or `helmfile.yaml.gotmpl` defines the releases to install. It's
   optional.
 - `*.bats` are the tests. The `CHART_DIR` variable contains the path to the
@@ -58,20 +59,59 @@ charts/mychart/tests/functest
 
 If one suite is enough, place the files directly into `tests/functest`.
 
-See the [example chart](examples/charts/hello).
+If a suite fails, the remaining suites still run.
+
+See the [test charts](tests/charts) for examples of all these cases.
+
+### Name of the cluster
+
+The `metadata.name` in the `k3d.yaml` file must be unique so clusters of multiple
+suites can run or be kept at the same time. It consists of the `functest` prefix,
+a short description (e.g. the name of the chart) and the name of the suite if
+there is any:
+
+```yaml
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: functest-mychart-default
+```
+
+K3d allows only 32 characters. If the name is missing or too long, the suite
+fails and suggests a name with the description or the suite replaced by a short
+hash.
 
 ## Helpers
 
-Load the helpers together with `bats-support` and `bats-assert` by
-`bats_load_library helm-functest`:
+The following libraries are loaded by `bats_load_library helm-functest`:
 
-| Helper                                              | Description                  |
-| --------------------------------------------------- | ---------------------------- |
-| `retry <seconds> <command>`                         | Repeat until it succeeds     |
-| `wait_rollout <kind>/<name> [namespace] [seconds]`  | Wait for a workload          |
-| `service_get <service>:<port> [path] [namespace]`   | Send a request to a Service  |
+- [`bats-assert`](https://github.com/bats-core/bats-assert) checks the result of
+  a command (e.g. `assert_success`).
+- [`bats-detik`](https://github.com/bats-core/bats-detik) checks Kubernetes
+  resources by `verify` or, if it can take some time, by `try`. The name of the
+  resource is a regular expression.
+
+```bash
+@test 'runs two replicas' {
+    run verify "there are 2 pods named '^mychart-'"
+    assert_success
+}
+```
+
+There are also these helpers:
+
+| Helper                                            | Description                 |
+| ------------------------------------------------- | --------------------------- |
+| `retry <seconds> <command>`                       | Repeat until it succeeds    |
+| `service_get <service>:<port> [path] [namespace]` | Send a request to a Service |
 
 ## Troubleshooting
+
+If a suite fails in the CI (the `CI` variable is set), the state of the cluster
+is printed: nodes, releases, workloads, events, and descriptions and logs of
+Pods. The logs can contain sensitive data if the tests use any.
+
+Use `--keep` to investigate the cluster locally.
 
 If the API of the cluster keeps disappearing, K3s is probably crashing. Run the
 suite with `--keep` and check the log of the `k3d-ft-*-server-0` container. A
@@ -82,7 +122,7 @@ reboot.
 
 - `task build` builds the image.
 - `task test` runs the unit tests.
-- `task functest` runs the functional tests of the example chart.
+- `task test:e2e` builds the image and runs it against the test charts.
 
 ## License
 

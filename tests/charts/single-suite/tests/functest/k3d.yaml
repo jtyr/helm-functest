@@ -1,3 +1,4 @@
 apiVersion: k3d.io/v1alpha5
 kind: Simple
-agents: 1
+metadata:
+  name: functest-single-suite

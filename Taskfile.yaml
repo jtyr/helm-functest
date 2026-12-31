@@ -20,11 +20,11 @@ tasks:
     cmds:
       - bats tests
 
-  functest:
-    desc: Run the functional tests of the example chart (e.g. `task functest -- --suite default`)
+  test:e2e:
+    desc: Run the image against the test charts (e.g. `task test:e2e -- --filter single`)
     deps:
       - build
     env:
       IMAGE: "{{ .IMAGE }}"
     cmds:
-      - ./scripts/tasks.sh functest {{ .CLI_ARGS }} examples/charts/hello
+      - bats --print-output-on-failure --timing {{ .CLI_ARGS }} tests/e2e

@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+        - name: test
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - {{ .Values.fail | ternary "echo 'Something went wrong'; exit 1" "sleep infinity" | quote }}

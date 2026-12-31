@@ -1,4 +1,0 @@
-apiVersion: v2
-name: hello
-description: Example of a chart with functional tests.
-version: 0.1.0

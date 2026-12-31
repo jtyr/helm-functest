@@ -12,6 +12,7 @@ function functest() {
         --volume "$socket:$socket" \
         --volume "$PWD:$PWD" \
         --workdir "$PWD" \
+        --env CI \
         --env GITHUB_ACTIONS \
         "$IMAGE" "$@"
 }
