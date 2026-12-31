@@ -15,7 +15,7 @@ docker run --rm --network host \
     --volume /var/run/docker.sock:/var/run/docker.sock \
     --volume "$PWD:$PWD" \
     --workdir "$PWD" \
-    ghcr.io/jtyr/docker/helm-functest/helm-functest:latest charts/mychart
+    ghcr.io/jtyr/docker/helm-functest:latest charts/mychart
 ```
 
 The repository must be mounted to the same path as on the host because K3d
