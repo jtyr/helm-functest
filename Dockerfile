@@ -68,7 +68,7 @@ RUN apk add --no-cache bash ca-certificates coreutils curl findutils git grep jq
 COPY --from=download /out/bin /usr/local/bin
 COPY --from=download /out/bats /usr/local
 COPY --from=download /out/lib /usr/lib/bats
-COPY lib/helm-functest /usr/lib/bats/helm-functest
+COPY lib/functest /usr/lib/bats/functest
 COPY scripts/helm-functest.sh /usr/local/bin/helm-functest
 
 # The K3s version used if the k3d.yaml file doesn't define any

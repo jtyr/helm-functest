@@ -83,7 +83,7 @@ hash.
 
 ## Helpers
 
-The following libraries are loaded by `bats_load_library helm-functest`:
+The following libraries are loaded by `bats_load_library functest`:
 
 - [`bats-assert`](https://github.com/bats-core/bats-assert) checks the result of
   a command (e.g. `assert_success`).

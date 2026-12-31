@@ -2,7 +2,7 @@
 
 # Helpers for the functional tests. Load them by:
 #
-#   bats_load_library helm-functest
+#   bats_load_library functest
 
 bats_load_library bats-support
 bats_load_library bats-assert
