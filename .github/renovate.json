@@ -38,6 +38,13 @@
         "Dockerfile"
       ],
       "semanticCommitType": "fix"
+    },
+    {
+      "description": "Never release updates of the shared workflows. They use the released image, so the repositories would release each other in a loop",
+      "matchPackageNames": [
+        "jtyr/shared-workflows"
+      ],
+      "semanticCommitType": "chore"
     }
   ]
 }
